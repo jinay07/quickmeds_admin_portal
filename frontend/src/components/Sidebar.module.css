@@ -1,0 +1,228 @@
+.sidebar {
+  width: 260px;
+  background-color: var(--color-bg-white);
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 50;
+}
+
+.logoContainer {
+  height: 72px;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--color-border);
+  gap: 8px; /* Reduced gap */
+}
+
+.logoText {
+  font-weight: 700;
+  font-size: 1.125rem;
+  color: var(--color-primary); /* Primary green color */
+  letter-spacing: -0.02em;
+}
+
+.navContainer {
+  flex: 1;
+  padding: 24px 12px;
+  overflow-y: auto;
+}
+
+/* Custom Scrollbar */
+.navContainer::-webkit-scrollbar {
+  width: 6px;
+}
+.navContainer::-webkit-scrollbar-track {
+  background: transparent;
+}
+.navContainer::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 10px;
+}
+.navContainer:hover::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+}
+.navContainer::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.navGroup {
+  margin-bottom: 8px;
+}
+
+.navGroup:not(:first-child) {
+  margin-top: 16px; /* 16px + 8px margin-bottom from previous group = 24px total top gap */
+  border-top: 1px solid var(--color-border);
+  padding-top: 24px; /* 24px total bottom gap */
+}
+
+.navSectionTitle {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 500;
+  color: var(--color-text-light);
+  margin-bottom: 12px;
+  padding: 0 12px;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 20px;
+  color: var(--color-text-light);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+}
+
+.navItem:hover {
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-dark);
+}
+
+.navItemActive {
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-dark);
+}
+
+.navItemActive::before {
+  content: '';
+  position: absolute;
+  left: -16px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 20px;
+  width: 4px;
+  background-color: var(--color-primary);
+  border-radius: 0 4px 4px 0;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2px;
+}
+
+.logoutContainer {
+  padding: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.logoutBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  color: #ef4444; /* Subtle Red */
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.logoutBtn:hover {
+  background-color: #fef2f2;
+}
+
+/* Logout Modal Styles */
+/* Logout Modal Styles */
+.modalOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(255, 255, 255, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modalCard {
+  background-color: white;
+  border-radius: 20px;
+  padding: 32px 24px;
+  width: 100%;
+  max-width: 400px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: scaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes scaleUp {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.modalTitle {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #000;
+  margin-bottom: 12px;
+}
+
+.modalText {
+  font-size: 1rem;
+  color: #666;
+  line-height: 1.5;
+  margin-bottom: 32px;
+}
+
+.modalActions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.modalConfirmBtn {
+  width: 100%;
+  background-color: var(--color-primary);
+  color: white;
+  padding: 14px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 1rem;
+  transition: all 0.2s ease;
+}
+
+.modalConfirmBtn:hover {
+  background-color: var(--color-primary-dark);
+}
+
+.modalCancelBtn {
+  width: 100%;
+  background-color: white;
+  color: #333;
+  border: 1px solid #e5e5e5;
+  padding: 14px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 1rem;
+  transition: all 0.2s ease;
+}
+
+.modalCancelBtn:hover {
+  background-color: #f9f9f9;
+}
