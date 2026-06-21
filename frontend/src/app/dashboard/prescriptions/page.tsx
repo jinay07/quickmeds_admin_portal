@@ -55,7 +55,8 @@ export default function PrescriptionsPage() {
       if (newStatus === 'Rejected' && selectedRx.orderId) {
         await updateDoc(doc(db, 'orders', selectedRx.orderId), {
           status: 'Cancelled',
-          cancelReason: `Prescription rejected: ${adminNotes || 'Invalid document'}`
+          cancelReason: `Prescription rejected: ${adminNotes || 'Invalid document'}`,
+          cancelledAt: serverTimestamp()
         });
       }
       
