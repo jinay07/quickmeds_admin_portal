@@ -214,7 +214,7 @@ export default function PrescriptionsPage() {
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div style={{ backgroundColor: '#f8fafc', padding: '16px', borderRadius: '12px', textAlign: 'center' }}>
                 {(selectedRx.fileUrl || selectedRx.imageUrl) ? (
-                  <img src={selectedRx.fileUrl || selectedRx.imageUrl} alt="Prescription" style={{ maxHeight: '400px', maxWidth: '100%', objectFit: 'contain' }} />
+                  <img src={(selectedRx.fileUrl || selectedRx.imageUrl).replace('http://', 'https://')} alt="Prescription" style={{ maxHeight: '400px', maxWidth: '100%', objectFit: 'contain' }} />
                 ) : (
                   <div style={{ padding: '40px', color: '#64748b' }}>No image provided</div>
                 )}
