@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import SidePanel from './SidePanel';
 import styles from './OrderDetailsPanel.module.css';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import dynamic from 'next/dynamic';
 
@@ -21,9 +21,35 @@ interface OrderDetailsPanelProps {
 export default function OrderDetailsPanel({ isOpen, onClose, order, pharmaciesMap = {} }: OrderDetailsPanelProps) {
   const orderRef = React.useRef(order);
   const [confirmModal, setConfirmModal] = useState<{type: 'Deliver' | 'Cancel'} | null>(null);
+  const [prescriptionUrl, setPrescriptionUrl] = useState<string | null>(null);
+  const [loadingPrescription, setLoadingPrescription] = useState(false);
   
   React.useEffect(() => {
-    if (order) orderRef.current = order;
+    if (order) {
+      orderRef.current = order;
+      if (order.requiresPrescription) {
+        setLoadingPrescription(true);
+        const fetchPrescription = async () => {
+          try {
+            const q = query(collection(db, 'prescriptions'), where('orderId', '==', order.id));
+            const snap = await getDocs(q);
+            if (!snap.empty) {
+              const rxData = snap.docs[0].data();
+              setPrescriptionUrl(rxData.fileUrl || rxData.imageUrl || null);
+            } else {
+              setPrescriptionUrl(null);
+            }
+          } catch (e) {
+            console.error('Failed to fetch prescription', e);
+          } finally {
+            setLoadingPrescription(false);
+          }
+        };
+        fetchPrescription();
+      } else {
+        setPrescriptionUrl(null);
+      }
+    }
   }, [order]);
 
   const displayOrder = order || orderRef.current;
@@ -182,6 +208,30 @@ export default function OrderDetailsPanel({ isOpen, onClose, order, pharmaciesMa
               <span style={{ color: 'var(--color-primary)' }}>₹{displayOrder.payouts.platform?.toFixed(2) || '0.00'}</span>
             </div>
           </div>
+        </div>
+      )}
+
+      {displayOrder.requiresPrescription && (
+        <div className={styles.section}>
+          <h3 className={styles.sectionTitle}>Prescription Attached</h3>
+          {loadingPrescription ? (
+            <div style={{ color: '#64748b', fontSize: '0.9rem', padding: '16px', textAlign: 'center' }}>Loading prescription...</div>
+          ) : prescriptionUrl ? (
+            <div style={{ backgroundColor: '#f8fafc', padding: '12px', borderRadius: '8px', textAlign: 'center', border: '1px solid #e2e8f0' }}>
+              <img 
+                src={prescriptionUrl} 
+                alt="Prescription" 
+                style={{ maxHeight: '200px', maxWidth: '100%', objectFit: 'contain', borderRadius: '4px', cursor: 'pointer' }} 
+                onClick={() => window.open(prescriptionUrl, '_blank')}
+                title="Click to view full size"
+              />
+              <div style={{ marginTop: '8px', fontSize: '0.8rem', color: '#64748b' }}>Click image to open full size</div>
+            </div>
+          ) : (
+            <div style={{ color: '#ef4444', fontSize: '0.9rem', padding: '12px', backgroundColor: '#fef2f2', borderRadius: '8px', border: '1px solid #fecaca' }}>
+              ⚠️ Prescription required but not uploaded or found.
+            </div>
+          )}
         </div>
       )}
 

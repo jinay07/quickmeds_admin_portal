@@ -13,6 +13,7 @@ export default function PrescriptionsPage() {
   const [activeFilter, setActiveFilter] = useState('All');
   const [selectedRx, setSelectedRx] = useState<any>(null);
   const [adminNotes, setAdminNotes] = useState('');
+  const [isClosing, setIsClosing] = useState(false);
 
   const FILTERS = ['All', 'Pending Review', 'Approved', 'Rejected', 'Reupload Requested'];
 
@@ -31,15 +32,32 @@ export default function PrescriptionsPage() {
     return () => unsubscribe();
   }, []);
 
+  const handleClosePanel = () => {
+    setIsClosing(true);
+    setTimeout(() => {
+      setSelectedRx(null);
+      setIsClosing(false);
+    }, 250);
+  };
+
   const handleStatusChange = async (newStatus: string) => {
     if (!selectedRx) return;
     try {
+      // 1. Update the Prescription Document
       await updateDoc(doc(db, 'prescriptions', selectedRx.id), {
         status: newStatus,
         notes: adminNotes,
         reviewedAt: serverTimestamp(),
         reviewedBy: 'Admin'
       });
+      
+      // 2. If Rejected, automatically cancel the related order
+      if (newStatus === 'Rejected' && selectedRx.orderId) {
+        await updateDoc(doc(db, 'orders', selectedRx.orderId), {
+          status: 'Cancelled',
+          cancelReason: `Prescription rejected: ${adminNotes || 'Invalid document'}`
+        });
+      }
       
       // Write to Audit Logs
       await addDoc(collection(db, 'auditLogs'), {
@@ -51,7 +69,7 @@ export default function PrescriptionsPage() {
       });
 
       alert(`Prescription marked as ${newStatus}`);
-      setSelectedRx(null);
+      handleClosePanel();
       setAdminNotes('');
     } catch (e: any) {
       console.error("Error updating prescription:", e);
@@ -189,14 +207,14 @@ export default function PrescriptionsPage() {
       </div>
 
       {selectedRx && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.modal} style={{ maxWidth: '600px' }}>
+        <div className={`${styles.modalOverlay} ${isClosing ? styles.modalOverlayClosing : ''}`} onClick={handleClosePanel}>
+          <div className={`${styles.modal} ${isClosing ? styles.modalClosing : ''}`} style={{ maxWidth: '600px' }} onClick={e => e.stopPropagation()}>
             <h2 className={styles.modalTitle}>Prescription Review</h2>
             
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div style={{ backgroundColor: '#f8fafc', padding: '16px', borderRadius: '12px', textAlign: 'center' }}>
-                {selectedRx.fileUrl ? (
-                  <img src={selectedRx.fileUrl} alt="Prescription" style={{ maxHeight: '400px', maxWidth: '100%', objectFit: 'contain' }} />
+                {(selectedRx.fileUrl || selectedRx.imageUrl) ? (
+                  <img src={selectedRx.fileUrl || selectedRx.imageUrl} alt="Prescription" style={{ maxHeight: '400px', maxWidth: '100%', objectFit: 'contain' }} />
                 ) : (
                   <div style={{ padding: '40px', color: '#64748b' }}>No image provided</div>
                 )}
@@ -217,34 +235,43 @@ export default function PrescriptionsPage() {
                   value={adminNotes} 
                   onChange={e => setAdminNotes(e.target.value)} 
                   placeholder="e.g. Image is too blurry to read." 
+                  disabled={selectedRx.status !== 'Pending Review'}
                 />
               </div>
 
               <div style={{ flex: 1 }}></div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '20px' }}>
-                <div style={{ display: 'flex', gap: '12px' }}>
-                  <button 
-                    onClick={() => handleStatusChange('Approved')}
-                    style={{ flex: 1, backgroundColor: '#10b981', color: 'white', padding: '12px', borderRadius: '8px', fontWeight: 600, border: 'none', cursor: 'pointer' }}
-                  >
-                    Approve Prescription
-                  </button>
-                  <button 
-                    onClick={() => handleStatusChange('Reupload Requested')}
-                    style={{ flex: 1, backgroundColor: '#f59e0b', color: 'white', padding: '12px', borderRadius: '8px', fontWeight: 600, border: 'none', cursor: 'pointer' }}
-                  >
-                    Request Reupload
-                  </button>
-                </div>
+                {selectedRx.status === 'Pending Review' ? (
+                  <>
+                    <div style={{ display: 'flex', gap: '12px' }}>
+                      <button 
+                        onClick={() => handleStatusChange('Approved')}
+                        style={{ flex: 1, backgroundColor: '#10b981', color: 'white', padding: '12px', borderRadius: '8px', fontWeight: 600, border: 'none', cursor: 'pointer' }}
+                      >
+                        Approve Prescription
+                      </button>
+                      <button 
+                        onClick={() => handleStatusChange('Reupload Requested')}
+                        style={{ flex: 1, backgroundColor: '#f59e0b', color: 'white', padding: '12px', borderRadius: '8px', fontWeight: 600, border: 'none', cursor: 'pointer' }}
+                      >
+                        Request Reupload
+                      </button>
+                    </div>
+                    <button 
+                      onClick={() => handleStatusChange('Rejected')}
+                      style={{ width: '100%', backgroundColor: '#ef4444', color: 'white', padding: '12px', borderRadius: '8px', fontWeight: 600, border: 'none', cursor: 'pointer' }}
+                    >
+                      Reject & Cancel Related Orders
+                    </button>
+                  </>
+                ) : (
+                  <div style={{ padding: '12px', backgroundColor: '#f1f5f9', borderRadius: '8px', textAlign: 'center', color: '#64748b', fontWeight: 500 }}>
+                    This prescription has been {selectedRx.status}.
+                  </div>
+                )}
                 <button 
-                  onClick={() => handleStatusChange('Rejected')}
-                  style={{ width: '100%', backgroundColor: '#ef4444', color: 'white', padding: '12px', borderRadius: '8px', fontWeight: 600, border: 'none', cursor: 'pointer' }}
-                >
-                  Reject & Cancel Related Orders
-                </button>
-                <button 
-                  onClick={() => setSelectedRx(null)}
+                  onClick={handleClosePanel}
                   style={{ width: '100%', backgroundColor: 'transparent', color: '#64748b', padding: '12px', borderRadius: '8px', fontWeight: 600, border: '1px solid #cbd5e1', cursor: 'pointer' }}
                 >
                   Close Panel (No Action)

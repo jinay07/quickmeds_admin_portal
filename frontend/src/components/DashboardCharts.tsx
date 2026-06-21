@@ -76,7 +76,7 @@ export default function DashboardCharts({ orders }: DashboardChartsProps) {
     const map = new Map<string, number>();
     orders.forEach(order => {
       let pm = (order.paymentMethod || 'COD').toUpperCase();
-      if (pm === 'CASH ON DELIVERY') pm = 'COD';
+      if (pm === 'CASH ON DELIVERY' || pm === 'CASH') pm = 'COD';
       map.set(pm, (map.get(pm) || 0) + 1);
     });
     
