@@ -221,7 +221,31 @@ export default function PrescriptionsPage() {
               </div>
 
               <div>
-                <h4 style={{ marginBottom: '8px', fontSize: '0.9rem', color: '#334155' }}>OCR Text (Automated)</h4>
+                <h4 style={{ marginBottom: '8px', fontSize: '0.9rem', color: '#334155' }}>Customer Cart Items</h4>
+                <div style={{ backgroundColor: '#fdf4ff', padding: '12px', borderRadius: '8px', fontSize: '0.85rem', color: '#86198f', fontWeight: '500' }}>
+                  {selectedRx.cartMedicines && selectedRx.cartMedicines.length > 0 
+                    ? selectedRx.cartMedicines.join(', ') 
+                    : 'No specific medicines recorded.'}
+                </div>
+              </div>
+
+              <div>
+                <h4 style={{ marginBottom: '8px', fontSize: '0.9rem', color: '#334155' }}>Extracted Prescription Data</h4>
+                <div style={{ backgroundColor: '#f0fdf4', padding: '12px', borderRadius: '8px', fontSize: '0.85rem' }}>
+                  <div style={{ marginBottom: '8px' }}><strong style={{ color: '#166534' }}>Doctor Name:</strong> {selectedRx.ocrDoctorName || 'Not found'}</div>
+                  <div style={{ marginBottom: '8px' }}><strong style={{ color: '#166534' }}>Date:</strong> {selectedRx.ocrDate || 'Not found'}</div>
+                  <div><strong style={{ color: '#166534' }}>Medicines Found:</strong> 
+                    <span style={{ marginLeft: '4px', color: '#15803d' }}>
+                      {selectedRx.ocrMedicinesFound && selectedRx.ocrMedicinesFound.length > 0 
+                        ? selectedRx.ocrMedicinesFound.join(', ') 
+                        : 'None clearly identified.'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 style={{ marginBottom: '8px', fontSize: '0.9rem', color: '#334155' }}>Raw OCR Text</h4>
                 <div style={{ backgroundColor: '#f1f5f9', padding: '12px', borderRadius: '8px', fontSize: '0.8rem', fontFamily: 'monospace', whiteSpace: 'pre-wrap' }}>
                   {selectedRx.ocrText || 'No text extracted.'}
                 </div>
