@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useEffect } from 'react';
-import { collection, onSnapshot, doc, updateDoc, serverTimestamp, query, orderBy, addDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, updateDoc, serverTimestamp, query, orderBy, addDoc, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { logAuditAction } from '@/lib/audit';
 import { Search } from 'lucide-react';
@@ -14,8 +14,28 @@ export default function PrescriptionsPage() {
   const [selectedRx, setSelectedRx] = useState<any>(null);
   const [adminNotes, setAdminNotes] = useState('');
   const [isClosing, setIsClosing] = useState(false);
+  const [customersMap, setCustomersMap] = useState<Record<string, string>>({});
 
-  const FILTERS = ['All', 'Pending Review', 'Approved', 'Rejected', 'Reupload Requested'];
+  const FILTERS = ['All', 'Pending Review', 'Approved', 'Rejected'];
+
+  // Fetch all customer names once so we can show "Name (ID)" in the table
+  useEffect(() => {
+    const fetchCustomers = async () => {
+      try {
+        const snap = await getDocs(collection(db, 'customers'));
+        const map: Record<string, string> = {};
+        snap.forEach(d => {
+          const data = d.data();
+          const name = data.displayName || data.name || data.fullName || '';
+          if (name) map[d.id] = name;
+        });
+        setCustomersMap(map);
+      } catch (e) {
+        console.error('Failed to fetch customers', e);
+      }
+    };
+    fetchCustomers();
+  }, []);
 
   useEffect(() => {
     const rxRef = collection(db, 'prescriptions');
@@ -51,13 +71,19 @@ export default function PrescriptionsPage() {
         reviewedBy: 'Admin'
       });
       
-      // 2. If Rejected, automatically cancel the related order
-      if (newStatus === 'Rejected' && selectedRx.orderId) {
-        await updateDoc(doc(db, 'orders', selectedRx.orderId), {
-          status: 'Cancelled',
-          cancelReason: `Prescription rejected: ${adminNotes || 'Invalid document'}`,
-          cancelledAt: serverTimestamp()
-        });
+      // 2. Update the related order based on the new prescription status
+      if (selectedRx.orderId) {
+        if (newStatus === 'Rejected') {
+          await updateDoc(doc(db, 'orders', selectedRx.orderId), {
+            status: 'Cancelled',
+            cancelReason: `Prescription rejected: ${adminNotes || 'Invalid document'}`,
+            cancelledAt: serverTimestamp()
+          });
+        } else if (newStatus === 'Approved') {
+          await updateDoc(doc(db, 'orders', selectedRx.orderId), {
+            status: 'pending', // Move out of 'Pending Verification'
+          });
+        }
       }
       
       // Write to Audit Logs
@@ -82,18 +108,19 @@ export default function PrescriptionsPage() {
     if (activeFilter !== 'All' && rx.status !== activeFilter) return false;
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
+    const userName = customersMap[rx.userId] || '';
     return (
       (rx.userId || '').toLowerCase().includes(q) ||
-      (rx.id || '').toLowerCase().includes(q)
+      (rx.id || '').toLowerCase().includes(q) ||
+      userName.toLowerCase().includes(q)
     );
   });
 
   const getStatusClass = (status: string) => {
     switch (status) {
       case 'Approved': return styles.statusActive;
-      case 'Rejected': 
-      case 'Reupload Requested': return styles.statusRejected;
-      default: return styles.statusPending; // Assume pending if not matched
+      case 'Rejected': return styles.statusRejected;
+      default: return styles.statusPending;
     }
   };
 
@@ -119,7 +146,7 @@ export default function PrescriptionsPage() {
             <Search size={16} style={{ position: 'absolute', left: '12px', top: '12px', color: '#9ca3af' }} />
             <input 
               type="text" 
-              placeholder="Search by User ID or Rx ID..." 
+              placeholder="Search by Name, User ID or Rx ID..." 
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               style={{ padding: '10px 10px 10px 36px', borderRadius: '20px', border: '1px solid #e0e0e0', outline: 'none', width: '300px' }}
@@ -151,7 +178,7 @@ export default function PrescriptionsPage() {
               <thead>
                 <tr>
                   <th className={styles.th}>Rx ID</th>
-                  <th className={styles.th}>User ID</th>
+                  <th className={styles.th}>Customer</th>
                   <th className={styles.th}>Uploaded Date</th>
                   <th className={styles.th}>OCR Status</th>
                   <th className={styles.th}>Status</th>
@@ -159,48 +186,56 @@ export default function PrescriptionsPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredPrescriptions.map((rx) => (
-                  <tr key={rx.id} className={styles.tr}>
-                    <td className={styles.td}>
-                      <span className={styles.primaryText}>#{rx.id.slice(0, 8).toUpperCase()}</span>
-                    </td>
-                    <td className={styles.td}>
-                      <span className={styles.boldText}>{rx.userId || 'Unknown'}</span>
-                    </td>
-                    <td className={styles.td}>
-                      <span className={styles.boldText}>
-                        {rx.createdAt?.toDate ? rx.createdAt.toDate().toLocaleDateString() : 'N/A'}
-                      </span>
-                    </td>
-                    <td className={styles.td}>
-                      {rx.ocrConfidence ? (
-                        <div style={{ display: 'flex', flexDirection: 'column' }}>
-                          <span style={{ fontWeight: 'bold', color: rx.ocrConfidence >= 85 ? '#16a34a' : '#ea580c' }}>
-                            {rx.ocrConfidence}% Confidence
-                          </span>
-                          <span className={styles.subText} style={{ marginTop: 2 }}>
-                            {rx.ocrConfidence >= 85 ? 'Auto-Approved' : 'Needs Review'}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className={styles.subText}>Not Scanned</span>
-                      )}
-                    </td>
-                    <td className={styles.td}>
-                      <span className={`${styles.statusBadge} ${getStatusClass(rx.status)}`}>
-                        {rx.status || 'Pending Review'}
-                      </span>
-                    </td>
-                    <td className={styles.td}>
-                      <button className={styles.btnAction} onClick={() => {
-                        setSelectedRx(rx);
-                        setAdminNotes(rx.notes || '');
-                      }}>
-                        Review
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {filteredPrescriptions.map((rx) => {
+                  const userName = customersMap[rx.userId] || '';
+                  return (
+                    <tr key={rx.id} className={styles.tr}>
+                      <td className={styles.td}>
+                        <span className={styles.primaryText}>#{rx.id.slice(0, 8).toUpperCase()}</span>
+                      </td>
+                      <td className={styles.td}>
+                        {userName && (
+                          <span className={styles.boldText} style={{ display: 'block' }}>{userName}</span>
+                        )}
+                        <span className={styles.subText} style={{ fontSize: '11px', color: '#64748b' }}>
+                          ID: {rx.userId || 'Unknown'}
+                        </span>
+                      </td>
+                      <td className={styles.td}>
+                        <span className={styles.boldText}>
+                          {rx.createdAt?.toDate ? rx.createdAt.toDate().toLocaleDateString() : 'N/A'}
+                        </span>
+                      </td>
+                      <td className={styles.td}>
+                        {rx.ocrConfidence ? (
+                          <div style={{ display: 'flex', flexDirection: 'column' }}>
+                            <span style={{ fontWeight: 'bold', color: rx.ocrConfidence >= 85 ? '#16a34a' : '#ea580c' }}>
+                              {rx.ocrConfidence}% Confidence
+                            </span>
+                            <span className={styles.subText} style={{ marginTop: 2 }}>
+                              {rx.ocrConfidence >= 85 ? 'Auto-Approved' : 'Needs Review'}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className={styles.subText}>Not Scanned</span>
+                        )}
+                      </td>
+                      <td className={styles.td}>
+                        <span className={`${styles.statusBadge} ${getStatusClass(rx.status)}`}>
+                          {rx.status || 'Pending Review'}
+                        </span>
+                      </td>
+                      <td className={styles.td}>
+                        <button className={styles.btnAction} onClick={() => {
+                          setSelectedRx(rx);
+                          setAdminNotes(rx.notes || '');
+                        }}>
+                          Review
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -219,6 +254,18 @@ export default function PrescriptionsPage() {
                 ) : (
                   <div style={{ padding: '40px', color: '#64748b' }}>No image provided</div>
                 )}
+              </div>
+
+              {/* Customer Info */}
+              <div style={{ backgroundColor: '#f0f9ff', padding: '12px', borderRadius: '8px', fontSize: '0.85rem' }}>
+                <div style={{ marginBottom: '4px' }}>
+                  <strong style={{ color: '#0369a1' }}>Customer Name:</strong>{' '}
+                  <span style={{ color: '#0c4a6e' }}>{customersMap[selectedRx.userId] || 'Unknown'}</span>
+                </div>
+                <div>
+                  <strong style={{ color: '#0369a1' }}>User ID:</strong>{' '}
+                  <span style={{ color: '#64748b', fontFamily: 'monospace', fontSize: '0.8rem' }}>{selectedRx.userId || 'N/A'}</span>
+                </div>
               </div>
 
               <div>
@@ -269,25 +316,17 @@ export default function PrescriptionsPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '20px' }}>
                 {selectedRx.status === 'Pending Review' ? (
                   <>
-                    <div style={{ display: 'flex', gap: '12px' }}>
-                      <button 
-                        onClick={() => handleStatusChange('Approved')}
-                        style={{ flex: 1, backgroundColor: '#10b981', color: 'white', padding: '12px', borderRadius: '8px', fontWeight: 600, border: 'none', cursor: 'pointer' }}
-                      >
-                        Approve Prescription
-                      </button>
-                      <button 
-                        onClick={() => handleStatusChange('Reupload Requested')}
-                        style={{ flex: 1, backgroundColor: '#f59e0b', color: 'white', padding: '12px', borderRadius: '8px', fontWeight: 600, border: 'none', cursor: 'pointer' }}
-                      >
-                        Request Reupload
-                      </button>
-                    </div>
+                    <button 
+                      onClick={() => handleStatusChange('Approved')}
+                      style={{ width: '100%', backgroundColor: '#10b981', color: 'white', padding: '12px', borderRadius: '8px', fontWeight: 600, border: 'none', cursor: 'pointer' }}
+                    >
+                      Approve Prescription
+                    </button>
                     <button 
                       onClick={() => handleStatusChange('Rejected')}
                       style={{ width: '100%', backgroundColor: '#ef4444', color: 'white', padding: '12px', borderRadius: '8px', fontWeight: 600, border: 'none', cursor: 'pointer' }}
                     >
-                      Reject & Cancel Related Orders
+                      Reject &amp; Cancel Related Orders
                     </button>
                   </>
                 ) : (
