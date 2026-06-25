@@ -23,6 +23,24 @@ export default function OrderDetailsPanel({ isOpen, onClose, order, pharmaciesMa
   const [confirmModal, setConfirmModal] = useState<{type: 'Deliver' | 'Cancel'} | null>(null);
   const [prescriptionUrl, setPrescriptionUrl] = useState<string | null>(null);
   const [loadingPrescription, setLoadingPrescription] = useState(false);
+  const [onlinePartners, setOnlinePartners] = useState<any[]>([]);
+
+  React.useEffect(() => {
+    // Fetch online delivery partners for assignment
+    const fetchPartners = async () => {
+      try {
+        const q = query(collection(db, 'deliveryPartners'), where('isOnline', '==', true), where('approvalStatus', '==', 'approved'));
+        const snap = await getDocs(q);
+        const partners = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setOnlinePartners(partners);
+      } catch (e) {
+        console.error('Failed to fetch online partners', e);
+      }
+    };
+    if (isOpen) {
+      fetchPartners();
+    }
+  }, [isOpen]);
   
   React.useEffect(() => {
     if (order) {
@@ -248,23 +266,72 @@ export default function OrderDetailsPanel({ isOpen, onClose, order, pharmaciesMa
         </div>
 
         {/* Admin Actions */}
-        <div className={styles.statusActions} style={{ marginTop: '16px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div className={styles.statusActions} style={{ marginTop: '16px', display: 'flex', gap: '8px', flexWrap: 'wrap', flexDirection: 'column' }}>
           {displayOrder.status !== 'Delivered' && !displayOrder.status?.toLowerCase().includes('cancel') && (
             <>
-              <button 
-                className={styles.actionBtn}
-                style={{ backgroundColor: '#10b981', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 500, flex: 1 }}
-                onClick={() => setConfirmModal({ type: 'Deliver' })}
-              >
-                Force Deliver
-              </button>
-              <button 
-                className={styles.actionBtn}
-                style={{ backgroundColor: '#ef4444', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 500, flex: 1 }}
-                onClick={() => setConfirmModal({ type: 'Cancel' })}
-              >
-                Force Cancel
-              </button>
+              {/* Partner Assignment UI */}
+              <div style={{ padding: '12px', backgroundColor: '#f0f9ff', borderRadius: '8px', border: '1px solid #bae6fd', marginBottom: '8px' }}>
+                <h4 style={{ fontSize: '0.875rem', fontWeight: 600, color: '#0369a1', marginBottom: '8px' }}>Assign Delivery Partner</h4>
+                {displayOrder.deliveryPartnerId ? (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.875rem', color: '#0f172a' }}>Assigned Partner ID: <strong style={{ color: '#0369a1' }}>{displayOrder.deliveryPartnerId}</strong></span>
+                    <button 
+                      onClick={async () => {
+                        await updateDoc(doc(db, 'orders', displayOrder.id), { deliveryPartnerId: null });
+                      }}
+                      style={{ padding: '4px 8px', fontSize: '0.75rem', backgroundColor: '#fef2f2', color: '#ef4444', border: '1px solid #fca5a5', borderRadius: '4px', cursor: 'pointer' }}
+                    >
+                      Unassign
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <select 
+                      style={{ flex: 1, padding: '8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.875rem' }}
+                      id={`partner-select-${displayOrder.id}`}
+                      defaultValue=""
+                    >
+                      <option value="" disabled>Select an online partner...</option>
+                      {onlinePartners.map((p: any) => (
+                        <option key={p.id} value={p.id}>{p.name} ({p.vehicleType})</option>
+                      ))}
+                    </select>
+                    <button 
+                      onClick={async () => {
+                        const select = document.getElementById(`partner-select-${displayOrder.id}`) as HTMLSelectElement;
+                        if (select && select.value) {
+                          await updateDoc(doc(db, 'orders', displayOrder.id), { 
+                            deliveryPartnerId: select.value,
+                            status: 'Assigned'
+                          });
+                        } else {
+                          alert('Please select a partner first');
+                        }
+                      }}
+                      style={{ padding: '8px 16px', backgroundColor: '#0284c7', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '0.875rem', fontWeight: 500 }}
+                    >
+                      Assign
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button 
+                  className={styles.actionBtn}
+                  style={{ backgroundColor: '#10b981', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 500, flex: 1 }}
+                  onClick={() => setConfirmModal({ type: 'Deliver' })}
+                >
+                  Force Deliver
+                </button>
+                <button 
+                  className={styles.actionBtn}
+                  style={{ backgroundColor: '#ef4444', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 500, flex: 1 }}
+                  onClick={() => setConfirmModal({ type: 'Cancel' })}
+                >
+                  Force Cancel
+                </button>
+              </div>
             </>
           )}
         </div>

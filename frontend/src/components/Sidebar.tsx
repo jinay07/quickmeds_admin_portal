@@ -51,6 +51,7 @@ const Sidebar = () => {
       title: "Overview",
       items: [
         { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+        { name: "Live Map", href: "/dashboard/live-map", icon: MapPin },
         { name: "Orders", href: "/dashboard/orders", icon: ShoppingBag },
         { name: "SOS Alerts", href: "/dashboard/sos-events", icon: AlertTriangle },
         { name: "Complaints", href: "/dashboard/complaints", icon: MessageSquare },
