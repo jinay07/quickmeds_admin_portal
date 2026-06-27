@@ -26,32 +26,22 @@ export default function Dashboard() {
       setLoading(false);
     });
 
-    // 2. Fetch Customer Count (one-time fetch for performance)
-    const fetchCustomers = async () => {
-      try {
-        const snap = await getCountFromServer(collection(db, 'customers'));
-        setCustomerCount(snap.data().count);
-      } catch (e) {
-        console.error("Failed to fetch customer count", e);
-      }
-    };
+    // 2. Fetch Customer Count Realtime
+    const customersRef = collection(db, 'customers');
+    const unsubCustomers = onSnapshot(customersRef, (snapshot) => {
+      setCustomerCount(snapshot.size);
+    });
 
-    // 3. Fetch Delivery Partners Count (one-time fetch for performance)
-    const fetchPartners = async () => {
-      try {
-        const snap = await getCountFromServer(collection(db, 'deliveryPartners'));
-        setPartnerCount(snap.data().count);
-      } catch (e) {
-        // May fail if collection doesn't exist yet, default to 0
-        console.warn("Failed to fetch partner count", e);
-      }
-    };
-
-    fetchCustomers();
-    fetchPartners();
+    // 3. Fetch Delivery Partners Count Realtime
+    const partnersRef = collection(db, 'deliveryPartners');
+    const unsubPartners = onSnapshot(partnersRef, (snapshot) => {
+      setPartnerCount(snapshot.size);
+    });
 
     return () => {
       unsubOrders();
+      unsubCustomers();
+      unsubPartners();
     };
   }, []);
 
